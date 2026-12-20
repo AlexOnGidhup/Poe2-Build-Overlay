@@ -1,0 +1,100 @@
+# PoE2 Build Overlay
+
+Portables Overlay für **Path of Exile 2**: Build-Link einfügen, das Tool holt sich
+Passivbaum, Ascendancy, Gems und Ausrüstung und legt alles als halbtransparentes
+Fenster über das Spiel – zum Nachbauen mit nur einem Monitor.
+
+Unterstützte Seiten:
+
+| Seite | Beispiel |
+|---|---|
+| poe-vault.com Guides | `https://www.poe-vault.com/poe2/witch/infernalist/spectre-build-guide` |
+| poe-vault.com Build-Planer | `https://www.poe-vault.com/poe2/tools/build-planner?uid=...` |
+| mobalytics.gg PoE 2 Builds | `https://mobalytics.gg/poe-2/builds/instant-snipe-machine-gun-ds-lily` |
+
+## Benutzung
+
+1. `PoE2BuildOverlay.exe` irgendwohin kopieren (USB-Stick geht auch) und starten.
+   Keine Installation – alles, was das Tool speichert, liegt im Ordner
+   `PoE2BuildOverlay-data` neben der EXE.
+2. **＋** klicken, Link einfügen, *Laden*.
+3. In PoE2 unter *Optionen → Grafik* den Modus **Fenster-Vollbild**
+   (Windowed Fullscreen) wählen. Im exklusiven Vollbild kann kein Programm
+   über dem Spiel angezeigt werden.
+
+### Reiter
+
+- **Baum** – Karte des Passivbaums mit dem Pfad des Builds und darunter die
+  Schritte in Reihenfolge: jeder Schritt endet an einem Notable/Keystone, die
+  Zahl in Klammern sind die kleinen Knoten auf dem Weg (inkl. Attribut-Wahl
+  wie `2×Str`). Der nächste Schritt ist gelb und auf der Karte rot markiert.
+  Kästchen anklicken = erledigt (wird gespeichert). Klick auf einen Schritt
+  zeigt die Stats und zentriert die Karte. Karte: ziehen = verschieben,
+  Mausrad = Zoom. Oben steht die Ascendancy-Reihenfolge.
+- **Gems** – Skills mit ihren Supports, je Gem-Set des Guides.
+- **Gear** – Ausrüstung je Slot mit Mods, Runen/Sockeln und Anoints.
+- **Notizen** – Texte des Guides (Mechanik, Rotation, Gearing …),
+  Quest-Belohnungen, Hinweise des Autors.
+
+Builds mit mehreren Varianten (z. B. *Budget* / *High Budget*) oder mehreren
+Bäumen bekommen eine Auswahl oben. **⟳** lädt den Build neu, wenn der Guide
+aktualisiert wurde (Fortschritt bleibt erhalten).
+
+### Hotkeys (funktionieren auch, wenn das Spiel den Fokus hat)
+
+| Taste | Funktion |
+|---|---|
+| `Strg+Shift+F1` | Overlay ein/aus |
+| `Strg+Shift+F2` | Klicks durchlassen (Overlay sperren, damit Klicks ans Spiel gehen) |
+| `Strg+Shift+F3` | Kompaktmodus: nur der nächste Schritt als schmale Leiste |
+| `Strg+Shift+F4` | Nächsten Baum-Schritt abhaken |
+
+Änderbar in `PoE2BuildOverlay-data/config.json` (`hotkeys`), ebenso Schriftgröße
+und Deckkraft (**◐** schaltet die Deckkraft durch).
+
+### Kommandozeile
+
+```
+PoE2BuildOverlay.exe --import <URL>
+```
+lädt einen Build ohne Fenster (Ergebnis in `PoE2BuildOverlay-data/import.log`).
+
+## Wie es funktioniert
+
+- **poe-vault**: Der Guide bettet den poe-vault Build-Planer ein. Das Tool liest
+  die Planer-ID aus dem Guide und holt den Build über dieselbe Schnittstelle,
+  die der Planer im Browser benutzt. Gem- und Knotennamen kommen aus den
+  öffentlichen Spieldaten-Dateien, die auch der Planer lädt (einmal pro
+  Spielversion, danach aus dem Cache).
+- **mobalytics**: Die Seite wird in einem unsichtbaren, eingebetteten
+  Edge-Fenster (WebView2, auf Windows 10/11 vorinstalliert) geöffnet – wie ein
+  normaler Seitenbesuch – und der Build aus dem geladenen Seitenzustand
+  gelesen. Dauert das länger als 15 Sekunden (z. B. wegen einer Browser-Prüfung),
+  wird das Fenster sichtbar, damit man selbst weiterklicken kann.
+- mobalytics speichert die gewählten Knoten ohne Reihenfolge. Das Tool baut
+  daraus eine sinnvolle Reihenfolge: vom Startbereich aus über die gewählten
+  Knoten zu den Prioritäts-Notables des Autors, danach die nächstgelegenen.
+
+## Grenzen
+
+- Ändern die Seiten ihren Aufbau, kann der Import brechen. poe-vaults
+  Schnittstelle wird bei jedem Import automatisch neu gesucht, falls sie sich
+  geändert hat.
+- Manche mobalytics-Autoren pflegen den Baum nicht auf mobalytics, sondern
+  verlinken ihn (steht dann unter *Notizen → Hinweise: Passivbaum*).
+- Weapon-Set-Passives werden im Hauptbaum mit angezeigt.
+
+## Aus dem Quellcode bauen
+
+Benötigt Python 3.10+ (nur zum Bauen):
+
+```
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+Ergebnis: `dist\PoE2BuildOverlay.exe`. Zum Entwickeln ohne EXE:
+`pip install pywebview` und `python overlay.py`.
+
+Dateien: `overlay.py` (Fenster, Hotkeys), `sources.py` (Import poe-vault /
+mobalytics), `gamedata.py` (Gem- und Baumdaten), `webfetch.py` (eingebettetes
+Edge), `common.py` (Pfade, Konfiguration).
