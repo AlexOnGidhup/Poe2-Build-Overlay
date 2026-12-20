@@ -38,6 +38,11 @@ Unterstützte Seiten:
 - **Notizen** – Texte des Guides (Mechanik, Rotation, Gearing …),
   Quest-Belohnungen, Hinweise des Autors.
 
+**Klick auf einen Namen kopiert ihn:** Knoten in der Liste oder auf der Karte,
+Gems und Supports, Itemnamen, Basistypen, Mods und Runen. Danach im Spiel mit
+`Strg+V` in die Suche des Passivbaums oder der Truhe einfügen. Im Kompaktmodus
+kopiert ein Klick auf den nächsten Schritt dessen Knoten.
+
 Builds mit mehreren Varianten (z. B. *Budget* / *High Budget*) oder mehreren
 Bäumen bekommen eine Auswahl oben. **⟳** lädt den Build neu, wenn der Guide
 aktualisiert wurde (Fortschritt bleibt erhalten).

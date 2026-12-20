@@ -266,6 +266,9 @@ class Overlay:
         self.c_main = tk.Label(row, text="", bg=BG, fg=FG, font=self.font_b, anchor="w", justify="left")
         self.c_main.pack(side="left", fill="x", expand=True, padx=4)
         self.c_asc = tk.Label(self.compact_frame, text="", bg=BG, fg=DIM, font=self.font_s, anchor="w", padx=6)
+        for lbl, asc in ((self.c_main, False), (self.c_asc, True)):
+            lbl.configure(cursor="hand2")
+            lbl.bind("<Button-1>", lambda e, a=asc: self._copy_next(a))
         self.c_asc.pack(fill="x")
 
     def _text_tab(self, name):
@@ -283,6 +286,8 @@ class Overlay:
         txt.tag_configure("dim", foreground=DIM, font=self.font_s)
         txt.tag_configure("mod", foreground="#9db4d6", lmargin1=14, lmargin2=14)
         txt.tag_configure("note", foreground=DIM, lmargin1=8, lmargin2=8)
+        txt.tag_bind("copyable", "<Enter>", lambda e: txt.configure(cursor="hand2"))
+        txt.tag_bind("copyable", "<Leave>", lambda e: txt.configure(cursor="arrow"))
         for r, c in RARITY.items():
             txt.tag_configure(r, foreground=c, font=self.font_b, spacing1=6)
         txt.configure(state="disabled")
@@ -302,6 +307,7 @@ class Overlay:
         self.canvas.bind("<Configure>", self._on_canvas_resize)
         self.canvas.bind("<ButtonPress-1>", self._pan_start)
         self.canvas.bind("<B1-Motion>", self._pan_move)
+        self.canvas.bind("<ButtonRelease-1>", self._map_click)
         self.canvas.bind("<MouseWheel>", self._zoom)
         pw.add(mapf, weight=2)
 
@@ -491,6 +497,7 @@ class Overlay:
             (t("help.1b"), "dim"),
             (t("help.2"), None),
             (t("help.3"), None),
+            (t("help.4"), None),
             (t("help.hotkeys"), "h2"),
             *[(f"{combo}  –  {t('hk.' + name)}\n", "dim") for name, combo in self.cfg["hotkeys"].items()],
         ])
@@ -578,12 +585,36 @@ class Overlay:
 
     # ------------------------------------------------------------- rendering
     def _fill_text(self, w, parts):
+        """parts: (text, style) or (text, style, copy_value). Parts with a
+        copy value become clickable and put that value on the clipboard."""
         w.configure(state="normal")
         w.delete("1.0", "end")
-        for text, tag in parts:
-            w.insert("end", text, tag or ())
+        for tag in w.tag_names():
+            if tag.startswith("cp"):
+                w.tag_delete(tag)
+        for i, part in enumerate(parts):
+            text, style = part[0], part[1]
+            tags = (style,) if style else ()
+            if len(part) > 2 and part[2]:
+                cp = f"cp{i}"
+                tags += (cp, "copyable")
+                w.tag_bind(cp, "<Button-1>", lambda e, v=part[2]: self._copy(v))
+            w.insert("end", text, tags)
         w.configure(state="disabled")
         w.yview_moveto(0)
+
+    def _copy(self, text):
+        """Name to the clipboard, e.g. for the in-game passive tree or stash search."""
+        if not text:
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.root.update_idletasks()
+        msg = t("st.copied", text=text)
+        self._status(msg, 3000)
+        if self.compact:
+            self.c_title.configure(text=msg)
+            self.root.after(2000, lambda: self.c_title.configure(text=self._compact_title()))
 
     def _render_all(self):
         if not self.build:
@@ -595,26 +626,41 @@ class Overlay:
         for s in v.get("gem_sets", []):
             parts.append((tr(s["name"]) + "\n", "h1"))
             for l in s["links"]:
-                lvl = f" ({l['level']})" if l.get("level") else ""
-                parts.append((f"{l['skill']}{lvl}", "skill"))
+                # "Spectre: Plague Harvester" -> the gem itself is "Spectre"
+                parts.append((l["skill"], "skill", l["skill"].split(": ")[0]))
+                if l.get("level"):
+                    parts.append((f" ({l['level']})", "skill"))
                 if l.get("label"):
                     parts.append((f"  · {tr(l['label'])}", "dim"))
                 parts.append(("\n", None))
                 if l["supports"]:
-                    parts.append(("   " + "  ·  ".join(l["supports"]) + "\n", "sup"))
+                    parts.append(("   ", "sup"))
+                    for i, sup in enumerate(l["supports"]):
+                        if i:
+                            parts.append(("  ·  ", "sup"))
+                        parts.append((sup, "sup", sup))
+                    parts.append(("\n", None))
         self._fill_text(self.gems_txt, parts or [(t("none.gems"), "dim")])
         # gear
         parts = []
         for g in v.get("gear", []):
             parts.append((f"{tr(g['slot'])}: ", "h2"))
-            parts.append((g["name"], g.get("rarity") if g.get("rarity") in RARITY else "h2"))
+            parts.append((g["name"], g.get("rarity") if g.get("rarity") in RARITY else "h2", g["name"]))
             if g.get("base") and g["base"] != g["name"]:
-                parts.append((f"  ({g['base']})", "dim"))
+                parts.append(("  (", "dim"))
+                parts.append((g["base"], "dim", g["base"]))
+                parts.append((")", "dim"))
             parts.append(("\n", None))
             for m in g.get("mods", []):
-                parts.append((m + "\n", "mod"))
+                # copy the mod without its "  [Crafted]" / "  ★" marker
+                parts.append((m + "\n", "mod", m.split("  ")[0]))
             if g.get("runes"):
-                parts.append((t("gear.sockets") + ", ".join(g["runes"]) + "\n", "note"))
+                parts.append((t("gear.sockets"), "note"))
+                for i, rune in enumerate(g["runes"]):
+                    if i:
+                        parts.append((", ", "note"))
+                    parts.append((rune, "note", rune))
+                parts.append(("\n", None))
             if g.get("note"):
                 parts.append((tr(g["note"]) + "\n", "note"))
         self._fill_text(self.gear_txt, parts or [(t("none.gear"), "dim")])
@@ -685,9 +731,14 @@ class Overlay:
 
     def _on_step_click(self, e):
         iid = self.steps_tv.identify_row(e.y)
-        if iid in getattr(self, "_steps_by_iid", {}) and e.x < 60:
+        if iid not in getattr(self, "_steps_by_iid", {}):
+            return
+        if e.x < 60:
             self._toggle(iid)
             return "break"
+        target = self._steps_by_iid[iid]["target"]
+        if target is not None:
+            self._copy(self.gd.node(target)["n"])
 
     def _toggle_selected(self):
         sel = self.steps_tv.selection()
@@ -823,6 +874,26 @@ class Overlay:
 
     def _pan_start(self, e):
         self._pan = (e.x, e.y)
+        self._press = (e.x, e.y)
+
+    def _map_click(self, e):
+        px, py = getattr(self, "_press", (e.x, e.y))
+        if abs(e.x - px) > 3 or abs(e.y - py) > 3 or not self.gd:
+            return  # it was a drag
+        best, dist = None, 1e9
+        for item in self.canvas.find_overlapping(e.x - 6, e.y - 6, e.x + 6, e.y + 6):
+            tag = next((tg for tg in self.canvas.gettags(item) if tg[:1] == "n" and tg[1:].isdigit()), None)
+            if not tag:
+                continue
+            x1, y1, x2, y2 = self.canvas.coords(item)
+            d = ((x1 + x2) / 2 - e.x) ** 2 + ((y1 + y2) / 2 - e.y) ** 2
+            if d < dist:
+                best, dist = int(tag[1:]), d
+        if best is None:
+            return
+        n = self.gd.node(best)
+        self.detail.configure(text=f"{n['n']}: " + " · ".join(n["s"]))
+        self._copy(n["n"])
 
     def _pan_move(self, e):
         dx, dy = e.x - self._pan[0], e.y - self._pan[1]
@@ -845,6 +916,15 @@ class Overlay:
     def _compact_title(self):
         lock = "🔒 " if self.clickthrough else ""
         return lock + (self.build["title"] if self.build else t("app.title"))
+
+    def _copy_next(self, asc=False):
+        if not self.gd:
+            return
+        done = self._done()
+        nxt = next((s for s in (self.steps_asc if asc else self.steps_main)
+                    if s["key"] not in done and s["target"] is not None), None)
+        if nxt:
+            self._copy(self.gd.node(nxt["target"])["n"])
 
     def _update_compact(self):
         self.c_title.configure(text=self._compact_title())

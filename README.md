@@ -42,6 +42,11 @@ signed ("More info" → "Run anyway").
 - **Notes** – the guide's texts (mechanics, rotation, gearing …), quest
   rewards, author notes.
 
+**Click a name to copy it:** nodes in the tree list or on the map, gems and
+supports, item names, base types, mods and runes. Then paste it with `Ctrl+V`
+into the in-game passive tree search or the stash search. In compact mode,
+clicking the next step copies its node.
+
 Builds with several variants (e.g. *Budget* / *High Budget*) or several trees
 get a selector at the top. **⟳** reloads the build when the guide was updated
 (your progress is kept).
