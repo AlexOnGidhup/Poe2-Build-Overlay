@@ -1,100 +1,111 @@
 # PoE2 Build Overlay
 
-Portables Overlay für **Path of Exile 2**: Build-Link einfügen, das Tool holt sich
-Passivbaum, Ascendancy, Gems und Ausrüstung und legt alles als halbtransparentes
-Fenster über das Spiel – zum Nachbauen mit nur einem Monitor.
+*English · [Deutsch](README.de.md)*
 
-Unterstützte Seiten:
+Portable overlay for **Path of Exile 2**: paste a build link, and the tool
+fetches the passive tree, ascendancy, gems and gear and shows them in a
+semi-transparent window on top of the game – so you can follow a build with a
+single monitor.
 
-| Seite | Beispiel |
+Supported sites:
+
+| Site | Example |
 |---|---|
-| poe-vault.com Guides | `https://www.poe-vault.com/poe2/witch/infernalist/spectre-build-guide` |
-| poe-vault.com Build-Planer | `https://www.poe-vault.com/poe2/tools/build-planner?uid=...` |
-| mobalytics.gg PoE 2 Builds | `https://mobalytics.gg/poe-2/builds/instant-snipe-machine-gun-ds-lily` |
+| poe-vault.com guides | `https://www.poe-vault.com/poe2/witch/infernalist/spectre-build-guide` |
+| poe-vault.com build planner | `https://www.poe-vault.com/poe2/tools/build-planner?uid=...` |
+| mobalytics.gg PoE 2 builds | `https://mobalytics.gg/poe-2/builds/instant-snipe-machine-gun-ds-lily` |
 
-## Benutzung
+## Usage
 
-1. `PoE2BuildOverlay.exe` irgendwohin kopieren (USB-Stick geht auch) und starten.
-   Keine Installation – alles, was das Tool speichert, liegt im Ordner
-   `PoE2BuildOverlay-data` neben der EXE.
-2. **＋** klicken, Link einfügen, *Laden*.
-3. In PoE2 unter *Optionen → Grafik* den Modus **Fenster-Vollbild**
-   (Windowed Fullscreen) wählen. Im exklusiven Vollbild kann kein Programm
-   über dem Spiel angezeigt werden.
+1. Download `PoE2BuildOverlay.exe` from
+   [Releases](https://github.com/AlexOnGidhup/Poe2-Build-Overlay/releases),
+   put it anywhere (a USB stick works too) and run it. No installation –
+   everything the tool saves goes into the `PoE2BuildOverlay-data` folder next
+   to the .exe.
+2. Click **＋**, paste a link, *Load*.
+3. In PoE2 under *Options → Graphics* choose **Windowed Fullscreen**. In
+   exclusive fullscreen no program can be shown on top of the game.
 
-### Reiter
+Windows may show a SmartScreen warning on first start because the .exe is not
+signed ("More info" → "Run anyway").
 
-- **Baum** – Karte des Passivbaums mit dem Pfad des Builds und darunter die
-  Schritte in Reihenfolge: jeder Schritt endet an einem Notable/Keystone, die
-  Zahl in Klammern sind die kleinen Knoten auf dem Weg (inkl. Attribut-Wahl
-  wie `2×Str`). Der nächste Schritt ist gelb und auf der Karte rot markiert.
-  Kästchen anklicken = erledigt (wird gespeichert). Klick auf einen Schritt
-  zeigt die Stats und zentriert die Karte. Karte: ziehen = verschieben,
-  Mausrad = Zoom. Oben steht die Ascendancy-Reihenfolge.
-- **Gems** – Skills mit ihren Supports, je Gem-Set des Guides.
-- **Gear** – Ausrüstung je Slot mit Mods, Runen/Sockeln und Anoints.
-- **Notizen** – Texte des Guides (Mechanik, Rotation, Gearing …),
-  Quest-Belohnungen, Hinweise des Autors.
+### Tabs
 
-Builds mit mehreren Varianten (z. B. *Budget* / *High Budget*) oder mehreren
-Bäumen bekommen eine Auswahl oben. **⟳** lädt den Build neu, wenn der Guide
-aktualisiert wurde (Fortschritt bleibt erhalten).
+- **Tree** – a map of the passive tree with the build's path, and below it the
+  steps in order: each step ends at a notable/keystone, the number in brackets
+  is the small nodes on the way (including attribute choices like `2×Str`).
+  The next step is yellow in the list and circled red on the map. Tick the box
+  when done (saved). Clicking a step shows its stats and centres the map.
+  Map: drag = pan, mouse wheel = zoom. The ascendancy order is at the top.
+- **Gems** – skills with their supports, per gem set of the guide.
+- **Gear** – equipment per slot with mods, runes/sockets and anoints.
+- **Notes** – the guide's texts (mechanics, rotation, gearing …), quest
+  rewards, author notes.
 
-### Hotkeys (funktionieren auch, wenn das Spiel den Fokus hat)
+Builds with several variants (e.g. *Budget* / *High Budget*) or several trees
+get a selector at the top. **⟳** reloads the build when the guide was updated
+(your progress is kept).
 
-| Taste | Funktion |
+### Hotkeys (also work while the game has focus)
+
+| Key | Action |
 |---|---|
-| `Strg+Shift+F1` | Overlay ein/aus |
-| `Strg+Shift+F2` | Klicks durchlassen (Overlay sperren, damit Klicks ans Spiel gehen) |
-| `Strg+Shift+F3` | Kompaktmodus: nur der nächste Schritt als schmale Leiste |
-| `Strg+Shift+F4` | Nächsten Baum-Schritt abhaken |
+| `Ctrl+Shift+F1` | Show/hide overlay |
+| `Ctrl+Shift+F2` | Let clicks through (lock overlay so clicks reach the game) |
+| `Ctrl+Shift+F3` | Compact mode: only the next step as a slim bar |
+| `Ctrl+Shift+F4` | Check off the next tree step |
 
-Änderbar in `PoE2BuildOverlay-data/config.json` (`hotkeys`), ebenso Schriftgröße
-und Deckkraft (**◐** schaltet die Deckkraft durch).
+Change them in `PoE2BuildOverlay-data/config.json` (`hotkeys`), along with font
+size and opacity (**◐** cycles the opacity).
 
-### Kommandozeile
+### Language
+
+English is the default. The **EN/DE** button in the title bar switches to
+German (or set `"language": "de"` in `config.json`). Builds you already loaded
+switch language too.
+
+### Command line
 
 ```
 PoE2BuildOverlay.exe --import <URL>
 ```
-lädt einen Build ohne Fenster (Ergebnis in `PoE2BuildOverlay-data/import.log`).
+loads a build without opening the window (result in
+`PoE2BuildOverlay-data/import.log`).
 
-## Wie es funktioniert
+## How it works
 
-- **poe-vault**: Der Guide bettet den poe-vault Build-Planer ein. Das Tool liest
-  die Planer-ID aus dem Guide und holt den Build über dieselbe Schnittstelle,
-  die der Planer im Browser benutzt. Gem- und Knotennamen kommen aus den
-  öffentlichen Spieldaten-Dateien, die auch der Planer lädt (einmal pro
-  Spielversion, danach aus dem Cache).
-- **mobalytics**: Die Seite wird in einem unsichtbaren, eingebetteten
-  Edge-Fenster (WebView2, auf Windows 10/11 vorinstalliert) geöffnet – wie ein
-  normaler Seitenbesuch – und der Build aus dem geladenen Seitenzustand
-  gelesen. Dauert das länger als 15 Sekunden (z. B. wegen einer Browser-Prüfung),
-  wird das Fenster sichtbar, damit man selbst weiterklicken kann.
-- mobalytics speichert die gewählten Knoten ohne Reihenfolge. Das Tool baut
-  daraus eine sinnvolle Reihenfolge: vom Startbereich aus über die gewählten
-  Knoten zu den Prioritäts-Notables des Autors, danach die nächstgelegenen.
+- **poe-vault**: guides embed poe-vault's build planner. The tool reads the
+  planner ID from the guide and fetches the build through the same interface
+  the planner uses in the browser. Gem and node names come from the public
+  game data files the planner loads too (once per game version, cached).
+- **mobalytics**: the page is opened in a hidden embedded Edge window
+  (WebView2, preinstalled on Windows 10/11) – like a normal visit – and the
+  build is read from the loaded page state. If that takes longer than 15
+  seconds (e.g. a browser check), the window becomes visible so you can click
+  through yourself.
+- mobalytics stores the chosen nodes without an order. The tool derives a
+  sensible order: from the start area along the chosen nodes to the author's
+  priority notables, then the nearest remaining ones.
 
-## Grenzen
+## Limitations
 
-- Ändern die Seiten ihren Aufbau, kann der Import brechen. poe-vaults
-  Schnittstelle wird bei jedem Import automatisch neu gesucht, falls sie sich
-  geändert hat.
-- Manche mobalytics-Autoren pflegen den Baum nicht auf mobalytics, sondern
-  verlinken ihn (steht dann unter *Notizen → Hinweise: Passivbaum*).
-- Weapon-Set-Passives werden im Hauptbaum mit angezeigt.
+- If the sites change their structure, importing can break. poe-vault's
+  interface is looked up again automatically when it changed.
+- Some mobalytics authors don't maintain the tree on mobalytics but link to it
+  instead (see *Notes → Author notes: passive tree*).
+- Weapon-set passives are shown as part of the main tree.
 
-## Aus dem Quellcode bauen
+## Building from source
 
-Benötigt Python 3.10+ (nur zum Bauen):
+Needs Python 3.10+ (only for building):
 
 ```
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Ergebnis: `dist\PoE2BuildOverlay.exe`. Zum Entwickeln ohne EXE:
-`pip install pywebview` und `python overlay.py`.
+Result: `dist\PoE2BuildOverlay.exe`. To develop without building:
+`pip install pywebview` and `python overlay.py`.
 
-Dateien: `overlay.py` (Fenster, Hotkeys), `sources.py` (Import poe-vault /
-mobalytics), `gamedata.py` (Gem- und Baumdaten), `webfetch.py` (eingebettetes
-Edge), `common.py` (Pfade, Konfiguration).
+Files: `overlay.py` (window, hotkeys), `i18n.py` (texts EN/DE), `sources.py`
+(poe-vault / mobalytics import), `gamedata.py` (gem and tree data),
+`webfetch.py` (embedded Edge), `common.py` (paths, config).

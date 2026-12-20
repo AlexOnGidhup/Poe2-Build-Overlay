@@ -25,12 +25,11 @@ SCRIPTS = {"mobalytics": MOBALYTICS_JS}
 
 def run(url: str, kind: str, out_path: str, storage_dir: str) -> int:
     import webview
+    from i18n import t
 
     js = SCRIPTS[kind]
-    result = {"ok": False, "error": "Zeitüberschreitung beim Laden der Seite"}
-    win = webview.create_window(
-        "PoE2 Build Overlay - lade Build ...", url, width=1100, height=800, hidden=True
-    )
+    result = {"ok": False, "error": t("f.timeout")}
+    win = webview.create_window(t("f.loading_window"), url, width=1100, height=800, hidden=True)
 
     def worker():
         start = time.time()

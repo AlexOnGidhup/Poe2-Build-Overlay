@@ -20,7 +20,9 @@ from tkinter import messagebox, ttk
 
 import gamedata
 import sources
+import i18n
 from common import data_dir, load_config, load_json, save_config, save_json
+from i18n import t, tr
 
 # ---------------------------------------------------------------- colours
 BG = "#14110d"
@@ -141,7 +143,7 @@ class Overlay:
 
         self.root = tk.Tk()
         self.root.withdraw()
-        self.root.title("PoE2 Build Overlay")
+        self.root.title(t("app.title"))
         self.test_mode = bool(os.environ.get("POE2OV_TEST"))
         self.root.overrideredirect(True)
         if not self.test_mode:
@@ -201,18 +203,20 @@ class Overlay:
 
         head = tk.Frame(self.full, bg=BG2)
         head.pack(fill="x")
-        self.title_lbl = tk.Label(head, text="PoE2 Build Overlay", bg=BG2, fg=GOLD, font=self.font_b, anchor="w", padx=6)
-        self.title_lbl.pack(side="left", fill="x", expand=True)
+        self.title_lbl = tk.Label(head, text=t("app.title"), bg=BG2, fg=GOLD, font=self.font_b, anchor="w", padx=6)
         hk = self.cfg["hotkeys"]
         for text, cmd, tip in (
-            ("✕", self.quit, "Beenden"),
-            ("—", self.toggle_visible, f"Ausblenden ({hk['toggle_visible']})"),
-            ("▭", self.toggle_compact, f"Kompaktmodus ({hk['toggle_compact']})"),
-            ("🔒", self.toggle_clickthrough, f"Klicks durchlassen ({hk['toggle_clickthrough']})"),
-            ("◐", self.cycle_opacity, "Transparenz"),
-            ("＋", self.open_import, "Build importieren"),
+            ("✕", self.quit, t("tip.quit")),
+            ("—", self.toggle_visible, t("tip.hide", key=hk["toggle_visible"])),
+            ("▭", self.toggle_compact, t("tip.compact", key=hk["toggle_compact"])),
+            ("🔒", self.toggle_clickthrough, t("tip.clickthrough", key=hk["toggle_clickthrough"])),
+            ("◐", self.cycle_opacity, t("tip.opacity")),
+            (i18n.language().upper(), self.toggle_language, t("tip.language")),
+            ("＋", self.open_import, t("tip.import")),
         ):
             self._btn(head, text, cmd, tip).pack(side="right")
+        # packed after the buttons so a long title can't push them out
+        self.title_lbl.pack(side="left", fill="x", expand=True)
         for w in (head, self.title_lbl):
             self._make_draggable(w)
 
@@ -221,8 +225,8 @@ class Overlay:
         self.build_cb = ttk.Combobox(sel, state="readonly")
         self.build_cb.pack(side="left", fill="x", expand=True)
         self.build_cb.bind("<<ComboboxSelected>>", lambda e: self._on_build_selected())
-        self._btn(sel, "⟳", self.refetch, "Build neu laden (Guide aktualisiert?)").pack(side="left", padx=(3, 0))
-        self._btn(sel, "🗑", self.delete_build, "Build löschen").pack(side="left", padx=(3, 0))
+        self._btn(sel, "⟳", self.refetch, t("tip.refetch")).pack(side="left", padx=(3, 0))
+        self._btn(sel, "🗑", self.delete_build, t("tip.delete")).pack(side="left", padx=(3, 0))
         sel2 = tk.Frame(self.full, bg=BG)
         sel2.pack(fill="x", padx=4, pady=(0, 4))
         self.variant_cb = ttk.Combobox(sel2, state="readonly")
@@ -234,9 +238,9 @@ class Overlay:
         self.nb = ttk.Notebook(self.full)
         self.nb.pack(fill="both", expand=True, padx=2)
         self._build_tree_tab()
-        self.gems_txt = self._text_tab("Gems")
-        self.gear_txt = self._text_tab("Gear")
-        self.notes_txt = self._text_tab("Notizen")
+        self.gems_txt = self._text_tab(t("tab.gems"))
+        self.gear_txt = self._text_tab(t("tab.gear"))
+        self.notes_txt = self._text_tab(t("tab.notes"))
 
         foot = tk.Frame(self.full, bg=BG2)
         foot.pack(fill="x", side="bottom")
@@ -253,12 +257,12 @@ class Overlay:
         top.pack(fill="x")
         self.c_title = tk.Label(top, text="", bg=BG2, fg=GOLD, font=self.font_s, anchor="w", padx=4)
         self.c_title.pack(side="left", fill="x", expand=True)
-        self._btn(top, "▭", self.toggle_compact, "Vollansicht").pack(side="right")
+        self._btn(top, "▭", self.toggle_compact, t("tip.full")).pack(side="right")
         for w in (top, self.c_title):
             self._make_draggable(w)
         row = tk.Frame(self.compact_frame, bg=BG)
         row.pack(fill="x", padx=4, pady=2)
-        self._btn(row, "✓", self.check_next, f"Nächsten Schritt abhaken ({hk['check_next']})").pack(side="left")
+        self._btn(row, "✓", self.check_next, t("tip.check_next", key=hk["check_next"])).pack(side="left")
         self.c_main = tk.Label(row, text="", bg=BG, fg=FG, font=self.font_b, anchor="w", justify="left")
         self.c_main.pack(side="left", fill="x", expand=True, padx=4)
         self.c_asc = tk.Label(self.compact_frame, text="", bg=BG, fg=DIM, font=self.font_s, anchor="w", padx=6)
@@ -266,24 +270,24 @@ class Overlay:
 
     def _text_tab(self, name):
         f = tk.Frame(self.nb, bg=BG)
-        t = tk.Text(f, bg=BG, fg=FG, font=self.font, wrap="word", borderwidth=0, highlightthickness=0,
+        txt = tk.Text(f, bg=BG, fg=FG, font=self.font, wrap="word", borderwidth=0, highlightthickness=0,
                     padx=6, pady=4, cursor="arrow", insertwidth=0)
-        sb = ttk.Scrollbar(f, orient="vertical", command=t.yview)
-        t.configure(yscrollcommand=sb.set)
+        sb = ttk.Scrollbar(f, orient="vertical", command=txt.yview)
+        txt.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
-        t.pack(side="left", fill="both", expand=True)
-        t.tag_configure("h1", foreground=GOLD, font=(self.font_b[0], self.cfg["font_size"] + 1), spacing1=8, spacing3=2)
-        t.tag_configure("h2", foreground=GOLD, font=self.font_b, spacing1=6)
-        t.tag_configure("skill", foreground=GOLD_HI, font=self.font_b)
-        t.tag_configure("sup", foreground=FG)
-        t.tag_configure("dim", foreground=DIM, font=self.font_s)
-        t.tag_configure("mod", foreground="#9db4d6", lmargin1=14, lmargin2=14)
-        t.tag_configure("note", foreground=DIM, lmargin1=8, lmargin2=8)
+        txt.pack(side="left", fill="both", expand=True)
+        txt.tag_configure("h1", foreground=GOLD, font=(self.font_b[0], self.cfg["font_size"] + 1), spacing1=8, spacing3=2)
+        txt.tag_configure("h2", foreground=GOLD, font=self.font_b, spacing1=6)
+        txt.tag_configure("skill", foreground=GOLD_HI, font=self.font_b)
+        txt.tag_configure("sup", foreground=FG)
+        txt.tag_configure("dim", foreground=DIM, font=self.font_s)
+        txt.tag_configure("mod", foreground="#9db4d6", lmargin1=14, lmargin2=14)
+        txt.tag_configure("note", foreground=DIM, lmargin1=8, lmargin2=8)
         for r, c in RARITY.items():
-            t.tag_configure(r, foreground=c, font=self.font_b, spacing1=6)
-        t.configure(state="disabled")
+            txt.tag_configure(r, foreground=c, font=self.font_b, spacing1=6)
+        txt.configure(state="disabled")
         self.nb.add(f, text=name)
-        return t
+        return txt
 
     def _build_tree_tab(self):
         f = tk.Frame(self.nb, bg=BG)
@@ -315,7 +319,7 @@ class Overlay:
         self.steps_tv.bind("<Double-1>", lambda e: self._toggle_selected())
         self.steps_tv.bind("<Button-1>", self._on_step_click)
         pw.add(listf, weight=3)
-        self.nb.add(f, text="Baum")
+        self.nb.add(f, text=t("tab.tree"))
 
     # ------------------------------------------------------------- windowing
     def _make_draggable(self, w):
@@ -387,8 +391,7 @@ class Overlay:
         self.clickthrough = not self.clickthrough
         self._apply_exstyle()
         hk = self.cfg["hotkeys"]["toggle_clickthrough"]
-        msg = (f"Klicks gehen ans Spiel durch – {hk} zum Entsperren" if self.clickthrough
-               else "Overlay wieder bedienbar")
+        msg = t("st.clickthrough_on", key=hk) if self.clickthrough else t("st.clickthrough_off")
         self._status(msg)
         self.c_title.configure(text=self._compact_title())
 
@@ -405,6 +408,26 @@ class Overlay:
             self.root.geometry(self.cfg["geometry"])
         self._update_compact()
 
+    def toggle_language(self):
+        langs = i18n.LANGUAGES
+        new = langs[(langs.index(i18n.language()) + 1) % len(langs)]
+        i18n.set_language(new)
+        self.cfg["language"] = new
+        save_config(self.cfg)
+        # Rebuild every widget in the new language, keep build and tab.
+        tab = self.nb.index(self.nb.select())
+        sel = self.cfg.get("last_build")
+        self.full.destroy()
+        self.compact_frame.destroy()
+        self._map_size = None  # redraw the map once the new canvas has its size
+        self._build_ui()
+        if self.compact:
+            self.full.pack_forget()
+            self.compact_frame.pack(fill="both", expand=True)
+        self._refresh_build_list(select=sel)
+        if self.build:
+            self.nb.select(tab)
+
     def cycle_opacity(self):
         levels = [0.95, 0.85, 0.7, 0.55]
         cur = self.cfg["opacity"]
@@ -412,7 +435,7 @@ class Overlay:
         self.cfg["opacity"] = nxt
         self.root.attributes("-alpha", nxt)
         save_config(self.cfg)
-        self._status(f"Deckkraft {int(nxt * 100)} %")
+        self._status(t("st.opacity", pct=int(nxt * 100)))
 
     def quit(self):
         self._save_geometry()
@@ -429,7 +452,7 @@ class Overlay:
                      "toggle_compact": self.toggle_compact,
                      "check_next": self.check_next}.get(payload, lambda: None)()
                 elif kind == "hotkeys_ready" and payload:
-                    self._status("Hotkey belegt/ungültig: " + ", ".join(payload), 12000)
+                    self._status(t("st.hotkey_failed", keys=", ".join(payload)), 12000)
                 elif kind == "call":
                     payload()
         except queue.Empty:
@@ -459,22 +482,17 @@ class Overlay:
 
     def _show_empty(self):
         self.build = None
-        self.title_lbl.configure(text="PoE2 Build Overlay")
-        for t in (self.gems_txt, self.gear_txt):
-            self._fill_text(t, [("Noch kein Build geladen.\n", "dim")])
+        self.title_lbl.configure(text=t("app.title"))
+        for t_ in (self.gems_txt, self.gear_txt):
+            self._fill_text(t_, [(t("empty.no_build"), "dim")])
         self._fill_text(self.notes_txt, [
-            ("So geht's\n", "h1"),
-            ("1. Auf ＋ klicken und den Link zu einem Build einfügen.\n", None),
-            ("   Unterstützt: poe-vault.com Guides/Planer und mobalytics.gg PoE 2 Builds.\n", "dim"),
-            ("2. PoE2 im Modus 'Fenster-Vollbild' (Windowed Fullscreen) spielen,\n"
-             "   sonst kann kein Overlay darüber liegen.\n", None),
-            ("3. Im Reiter 'Baum' Schritt für Schritt abhaken.\n\n", None),
-            ("Hotkeys\n", "h2"),
-            *[(f"{v}  –  {k}\n", "dim") for k, v in (
-                ("Overlay ein/aus", self.cfg['hotkeys']['toggle_visible']),
-                ("Klicks durchlassen (Overlay sperren)", self.cfg['hotkeys']['toggle_clickthrough']),
-                ("Kompakt / Voll", self.cfg['hotkeys']['toggle_compact']),
-                ("Nächsten Baum-Schritt abhaken", self.cfg['hotkeys']['check_next']))],
+            (t("help.title"), "h1"),
+            (t("help.1"), None),
+            (t("help.1b"), "dim"),
+            (t("help.2"), None),
+            (t("help.3"), None),
+            (t("help.hotkeys"), "h2"),
+            *[(f"{combo}  –  {t('hk.' + name)}\n", "dim") for name, combo in self.cfg["hotkeys"].items()],
         ])
         self.steps_tv.delete(*self.steps_tv.get_children())
         self.canvas.delete("all")
@@ -493,7 +511,7 @@ class Overlay:
         self.cfg["last_build"] = bid
         save_config(self.cfg)
         self.title_lbl.configure(text=f"{b.get('asc') or b.get('cls') or ''}  ·  {b.get('title', '')}")
-        self.variant_cb["values"] = [v["name"] for v in b["variants"]]
+        self.variant_cb["values"] = [tr(v["name"]) for v in b["variants"]]
         saved = self._prog().get("_variant", 0)
         self.variant_idx = saved if saved < len(b["variants"]) else 0
         self.variant_cb.current(self.variant_idx)
@@ -501,14 +519,14 @@ class Overlay:
             self.gd = gamedata.get(b.get("ver"))
         except Exception as e:
             self.gd = None
-            self._status(f"Spieldaten nicht ladbar: {e}", 15000)
+            self._status(t("st.gamedata_failed", err=e), 15000)
         self._on_variant_selected(keep_tree=True)
 
     def _on_variant_selected(self, keep_tree=False):
         self.variant_idx = max(0, self.variant_cb.current())
         self._prog()["_variant"] = self.variant_idx
         v = self.build["variants"][self.variant_idx]
-        names = [t["name"] for t in v.get("trees", [])]
+        names = [tr(x["name"]) for x in v.get("trees", [])]
         self.tree_cb["values"] = names
         if len(names) > 1:
             self.tree_cb.pack(side="left", padx=(4, 0))
@@ -530,8 +548,7 @@ class Overlay:
     def delete_build(self):
         if not self.build:
             return
-        if messagebox.askyesno("Build löschen", f"'{self.build['title']}' aus der Liste löschen?\n"
-                               "(Der Guide selbst bleibt natürlich online.)", parent=self.root):
+        if messagebox.askyesno(t("del.title"), t("del.ask", title=self.build["title"]), parent=self.root):
             (self.ddir / "builds" / f"{self.build['id']}.json").unlink(missing_ok=True)
             self.progress.pop(self.build["id"], None)
             self._save_progress()
@@ -560,13 +577,13 @@ class Overlay:
         save_json(self.ddir / "progress.json", self.progress)
 
     # ------------------------------------------------------------- rendering
-    def _fill_text(self, t, parts):
-        t.configure(state="normal")
-        t.delete("1.0", "end")
+    def _fill_text(self, w, parts):
+        w.configure(state="normal")
+        w.delete("1.0", "end")
         for text, tag in parts:
-            t.insert("end", text, tag or ())
-        t.configure(state="disabled")
-        t.yview_moveto(0)
+            w.insert("end", text, tag or ())
+        w.configure(state="disabled")
+        w.yview_moveto(0)
 
     def _render_all(self):
         if not self.build:
@@ -576,20 +593,20 @@ class Overlay:
         # gems
         parts = []
         for s in v.get("gem_sets", []):
-            parts.append((s["name"] + "\n", "h1"))
+            parts.append((tr(s["name"]) + "\n", "h1"))
             for l in s["links"]:
                 lvl = f" ({l['level']})" if l.get("level") else ""
                 parts.append((f"{l['skill']}{lvl}", "skill"))
                 if l.get("label"):
-                    parts.append((f"  · {l['label']}", "dim"))
+                    parts.append((f"  · {tr(l['label'])}", "dim"))
                 parts.append(("\n", None))
                 if l["supports"]:
                     parts.append(("   " + "  ·  ".join(l["supports"]) + "\n", "sup"))
-        self._fill_text(self.gems_txt, parts or [("Keine Gems im Build.\n", "dim")])
+        self._fill_text(self.gems_txt, parts or [(t("none.gems"), "dim")])
         # gear
         parts = []
         for g in v.get("gear", []):
-            parts.append((f"{g['slot']}: ", "h2"))
+            parts.append((f"{tr(g['slot'])}: ", "h2"))
             parts.append((g["name"], g.get("rarity") if g.get("rarity") in RARITY else "h2"))
             if g.get("base") and g["base"] != g["name"]:
                 parts.append((f"  ({g['base']})", "dim"))
@@ -597,19 +614,23 @@ class Overlay:
             for m in g.get("mods", []):
                 parts.append((m + "\n", "mod"))
             if g.get("runes"):
-                parts.append(("Sockel: " + ", ".join(g["runes"]) + "\n", "note"))
+                parts.append((t("gear.sockets") + ", ".join(g["runes"]) + "\n", "note"))
             if g.get("note"):
-                parts.append((g["note"] + "\n", "note"))
-        self._fill_text(self.gear_txt, parts or [("Keine Ausrüstung im Build.\n", "dim")])
+                parts.append((tr(g["note"]) + "\n", "note"))
+        self._fill_text(self.gear_txt, parts or [(t("none.gear"), "dim")])
         # notes
         parts = [(f"{self.build.get('title')}\n", "h1"),
                  (f"{self.build.get('source')} · {self.build.get('url')}\n"
-                  f"geladen {self.build.get('fetched')} · Spieldaten {self.build.get('ver')}\n", "dim")]
+                  + t("meta.loaded", fetched=self.build.get("fetched"), ver=self.build.get("ver")), "dim")]
         tree = (v.get("trees") or [{}])[self.tree_idx] if v.get("trees") else {}
-        for n in v.get("notes", []) + ([{"title": "Hinweise: Passivbaum", "text": tree["note"]}] if tree.get("note") else []):
-            parts += [(n["title"] + "\n", "h1"), (n["text"].strip() + "\n", None)]
-        for n in self.build.get("notes", []):
-            parts += [(n["title"] + "\n", "h1"), (n["text"].strip() + "\n", None)]
+        extra = []
+        if tree.get("note"):
+            extra.append({"title": "@note.author_tree", "text": tree["note"]})
+        if tree.get("jewels"):
+            extra.append({"title": "@note.jewels", "text": "\n".join(
+                t("note.jewel_line", name=name, socket=sock) for name, sock in tree["jewels"])})
+        for n in v.get("notes", []) + extra + self.build.get("notes", []):
+            parts += [(tr(n["title"]) + "\n", "h1"), (n["text"].strip() + "\n", None)]
         self._fill_text(self.notes_txt, parts)
 
     def _step_label(self, s, idx, asc=False):
@@ -617,10 +638,10 @@ class Overlay:
         if s["target"] is not None:
             name = gd.node(s["target"])["n"]
             kind = gd.node(s["target"])["t"]
-            tag = {"keystone": " ◆", "jewel_socket": " (Juwel)"}.get(kind, "")
+            tag = {"keystone": " ◆", "jewel_socket": t("step.jewel")}.get(kind, "")
             text = f"{idx}. {name}{tag}"
         else:
-            text = f"{idx}. Restliche kleine Knoten"
+            text = t("step.rest", idx=idx)
         extra = []
         if s["smalls"]:
             extra.append(f"+{len(s['smalls'])}")
@@ -636,23 +657,22 @@ class Overlay:
         if not v or not v.get("trees") or not self.gd:
             self._update_compact()
             return
-        t = v["trees"][self.tree_idx]
-        self.steps_main = make_steps(self.gd, t["order"], t.get("attr", {}))
-        self.steps_asc = make_steps(self.gd, t.get("asc", []), {}, asc=True)
+        tree = v["trees"][self.tree_idx]
+        self.steps_main = make_steps(self.gd, tree["order"], tree.get("attr", {}))
+        self.steps_asc = make_steps(self.gd, tree.get("asc", []), {}, asc=True)
         done = self._done()
         nxt_m = next((s["key"] for s in self.steps_main if s["key"] not in done), None)
         nxt_a = next((s["key"] for s in self.steps_asc if s["key"] not in done), None)
         self._steps_by_iid = {}
         if self.steps_asc:
-            tv.insert("", "end", iid="h_asc", text=f"Ascendancy ({len(t.get('asc', []))} Punkte)",
+            tv.insert("", "end", iid="h_asc", text=t("tree.asc_head", n=len(tree.get("asc", []))),
                       tags=("head",), open=True)
             for i, s in enumerate(self.steps_asc, 1):
                 self._insert_step("h_asc", s, i, done, nxt_a, asc=True)
-        pts = len(t["order"])
-        tv.insert("", "end", iid="h_main", text=f"Passivbaum ({pts} Punkte)", tags=("head",), open=True)
+        tv.insert("", "end", iid="h_main", text=t("tree.main_head", n=len(tree["order"])), tags=("head",), open=True)
         for i, s in enumerate(self.steps_main, 1):
             self._insert_step("h_main", s, i, done, nxt_m)
-        self._draw_map(t, done, nxt_m)
+        self._draw_map(tree, done, nxt_m)
         if nxt_m:
             tv.see(nxt_m)
         self._update_compact()
@@ -691,7 +711,7 @@ class Overlay:
         nxt = next((s for s in self.steps_main if s["key"] not in done), None)
         if nxt:
             self._toggle(nxt["key"])
-            self._status(f"Abgehakt: {self._step_label(nxt, self.steps_main.index(nxt) + 1)}")
+            self._status(t("st.checked", step=self._step_label(nxt, self.steps_main.index(nxt) + 1)))
 
     def _on_step_select(self):
         sel = self.steps_tv.selection()
@@ -708,7 +728,7 @@ class Overlay:
             for x in s["smalls"]:
                 nn = gd.node(x)["n"]
                 names[nn] = names.get(nn, 0) + 1
-            lines.append("Weg: " + ", ".join(f"{c}× {n}" if c > 1 else n for n, c in names.items()))
+            lines.append(t("tree.path") + ", ".join(f"{c}× {n}" if c > 1 else n for n, c in names.items()))
         self.detail.configure(text="\n".join(lines))
         if s["target"] is not None and gd.is_main_tree(s["target"]):
             self._center_on(s["target"])
@@ -775,7 +795,7 @@ class Overlay:
         if nxt:
             self._highlight_step(nxt, recenter=False)
         self._map_info = c.create_text(6, 6, anchor="nw", fill=DIM, font=self.font_s,
-                                       text="Ziehen = verschieben · Mausrad = Zoom", tags=("hud",))
+                                       text=t("map.hint"), tags=("hud",))
 
     def _highlight_step(self, s, recenter=False):
         c = self.canvas
@@ -824,28 +844,28 @@ class Overlay:
     # --------------------------------------------------------------- compact
     def _compact_title(self):
         lock = "🔒 " if self.clickthrough else ""
-        return lock + (self.build["title"] if self.build else "PoE2 Build Overlay")
+        return lock + (self.build["title"] if self.build else t("app.title"))
 
     def _update_compact(self):
         self.c_title.configure(text=self._compact_title())
         if not self.build or not self.gd:
-            self.c_main.configure(text="Kein Build – ＋ in der Vollansicht")
+            self.c_main.configure(text=t("compact.no_build"))
             self.c_asc.configure(text="")
             return
         done = self._done()
         nm = [(i, s) for i, s in enumerate(self.steps_main, 1) if s["key"] not in done]
         na = [(i, s) for i, s in enumerate(self.steps_asc, 1) if s["key"] not in done]
-        self.c_main.configure(text=("Nächster: " + self._step_label(nm[0][1], nm[0][0])) if nm else "Passivbaum fertig ✓")
-        self.c_asc.configure(text=("Ascendancy: " + self._step_label(na[0][1], na[0][0], True)) if na else "")
+        self.c_main.configure(text=(t("compact.next") + self._step_label(nm[0][1], nm[0][0])) if nm else t("compact.tree_done"))
+        self.c_asc.configure(text=(t("compact.asc") + self._step_label(na[0][1], na[0][0], True)) if na else "")
 
     # ---------------------------------------------------------------- import
     def open_import(self, url="", auto=False):
         win = tk.Toplevel(self.root)
-        win.title("Build importieren")
+        win.title(t("imp.title"))
         win.configure(bg=BG)
         win.attributes("-topmost", True)
         win.geometry(f"+{self.root.winfo_x() + 30}+{self.root.winfo_y() + 60}")
-        tk.Label(win, text="Link zu einem Build (poe-vault.com oder mobalytics.gg):", bg=BG, fg=GOLD,
+        tk.Label(win, text=t("imp.label"), bg=BG, fg=GOLD,
                  font=self.font_b).pack(anchor="w", padx=10, pady=(10, 4))
         var = tk.StringVar(value=url)
         ent = tk.Entry(win, textvariable=var, width=70, bg=BG2, fg=FG, insertbackground=GOLD, relief="flat",
@@ -856,9 +876,9 @@ class Overlay:
         status.pack(fill="x", padx=10, pady=6)
         bar = tk.Frame(win, bg=BG)
         bar.pack(fill="x", padx=10, pady=(0, 10))
-        go = self._btn(bar, "Laden", lambda: start(), None)
+        go = self._btn(bar, t("imp.load"), lambda: start(), None)
         go.pack(side="right")
-        self._btn(bar, "Abbrechen", win.destroy, None).pack(side="right", padx=6)
+        self._btn(bar, t("imp.cancel"), win.destroy, None).pack(side="right", padx=6)
         busy = {"on": False}
 
         def say(msg):
@@ -868,7 +888,7 @@ class Overlay:
             busy["on"] = False
             if err:
                 if status.winfo_exists():
-                    status.configure(text="Fehler: " + err, fg=RED)
+                    status.configure(text=t("imp.error") + err, fg=RED)
                 return
             old = self.progress.get(build["id"])
             save_json(self.ddir / "builds" / f"{build['id']}.json", build)
@@ -878,7 +898,7 @@ class Overlay:
                 win.destroy()
             self._refresh_build_list(select=build["id"])
             self.nb.select(0)
-            self._status(f"Build geladen: {build['title']}")
+            self._status(t("st.loaded", title=build["title"]))
 
         def work(u):
             try:
@@ -897,7 +917,7 @@ class Overlay:
             if busy["on"] or not u:
                 return
             busy["on"] = True
-            status.configure(text="Starte ...", fg=DIM)
+            status.configure(text=t("imp.starting"), fg=DIM)
             threading.Thread(target=work, args=(u,), daemon=True).start()
 
         ent.bind("<Return>", lambda e: start())
@@ -918,10 +938,10 @@ def cli_import(url: str) -> int:
         cfg = load_config()
         cfg["last_build"] = b["id"]
         save_config(cfg)
-        msg = f"OK {b['id']} {b['title']} ({len(b['variants'])} Varianten)"
+        msg = t("cli.ok", id=b["id"], title=b["title"], n=len(b["variants"]))
         code = 0
     except Exception as e:
-        msg = f"FEHLER {type(e).__name__}: {e}"
+        msg = t("cli.error", err=f"{type(e).__name__}: {e}")
         code = 1
     log.write_text(msg + "\n", encoding="utf-8")
     print(msg)

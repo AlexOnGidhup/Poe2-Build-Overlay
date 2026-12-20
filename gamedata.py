@@ -98,7 +98,8 @@ class GameData:
         return slug_to_title(slug)
 
     def node(self, nid: int) -> dict:
-        return self.nodes.get(int(nid)) or {"n": f"Knoten {nid}", "t": "normal", "x": 0, "y": 0, "s": [], "c": [], "a": None}
+        from i18n import t
+        return self.nodes.get(int(nid)) or {"n": t("node.unknown", id=nid), "t": "normal", "x": 0, "y": 0, "s": [], "c": [], "a": None}
 
     def is_main_tree(self, nid: int) -> bool:
         n = self.nodes.get(int(nid))

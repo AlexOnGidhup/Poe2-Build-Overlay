@@ -21,4 +21,4 @@ if (-not (Test-Path "$venv\Scripts\python.exe")) {
     --collect-all webview `
     "$here\overlay.py"
 
-Write-Host "Fertig: $here\dist\PoE2BuildOverlay.exe"
+Write-Host "Done: $here\dist\PoE2BuildOverlay.exe"

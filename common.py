@@ -30,6 +30,7 @@ def data_dir() -> Path:
 
 
 DEFAULT_CONFIG = {
+    "language": "en",  # "en" or "de"
     "opacity": 0.88,
     "font_size": 10,
     "geometry": "440x620+40+120",

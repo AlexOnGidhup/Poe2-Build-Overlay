@@ -31,7 +31,8 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 import gamedata
-from common import data_dir, http, http_text, lexical_text, load_config, save_config, slug_to_title
+from common import data_dir, http_text, lexical_text, load_config, save_config, slug_to_title
+from i18n import marker as M, t
 
 
 class FetchError(Exception):
@@ -46,7 +47,7 @@ def fetch_build(url: str, progress=lambda msg: None) -> dict:
     elif "mobalytics.gg" in host:
         build = Mobalytics(progress).fetch(url)
     else:
-        raise FetchError("Unterstützt werden poe-vault.com und mobalytics.gg Links.")
+        raise FetchError(t("f.unsupported"))
     build["url"] = url
     build["id"] = hashlib.sha1(url.encode()).hexdigest()[:12]
     build["fetched"] = time.strftime("%Y-%m-%d %H:%M")
@@ -162,12 +163,9 @@ def _fill_template(mod) -> str:
 
 
 PV_SLOTS = [
-    ("weapon1", "Waffe 1"), ("weapon2", "Waffe 2 / Offhand"), ("helmet", "Helm"),
-    ("body", "Rüstung"), ("gloves", "Handschuhe"), ("boots", "Stiefel"),
-    ("amulet", "Amulett"), ("ring1", "Ring 1"), ("ring2", "Ring 2"), ("belt", "Gürtel"),
-    ("flask_life", "Lebensflask"), ("flask_mana", "Manaflask"),
-    ("charm1", "Charm 1"), ("charm2", "Charm 2"), ("charm3", "Charm 3"),
-]
+    (k, M(f"slot.{k}")) for k in ("weapon1", "weapon2", "helmet", "body", "gloves", "boots", "amulet",
+                                  "ring1", "ring2", "belt", "flask_life", "flask_mana")
+] + [(f"charm{i}", f"Charm {i}") for i in (1, 2, 3)]
 
 
 class PoeVault:
@@ -180,7 +178,7 @@ class PoeVault:
     # Next.js server actions: their ids change with every site deploy, so
     # they are looked up by function name in the planner's JS chunks.
     def _discover_actions(self) -> dict:
-        self.progress("Suche Planer-Schnittstelle von poe-vault ...")
+        self.progress(t("f.find_api"))
         page = http_text(self.PLANNER)
         chunks = sorted(set(re.findall(r'(/poe2/_next/static/chunks/[^"\']+?\.js)', page)))
         found = {}
@@ -198,7 +196,7 @@ class PoeVault:
             if all(w in found for w in want):
                 break
         if "loadBuildPlannerBuild" not in found:
-            raise FetchError("poe-vault hat seine Seite geändert: Planer-Schnittstelle nicht gefunden.")
+            raise FetchError(t("f.api_changed"))
         self.cfg["poevault_actions"] = found
         save_config(self.cfg)
         return found
@@ -226,8 +224,8 @@ class PoeVault:
                 if line.startswith("1:"):
                     return json.loads(line[2:])
             if attempt == 1:
-                raise FetchError("Unerwartete Antwort von poe-vault.")
-        raise FetchError("poe-vault nicht erreichbar.")
+                raise FetchError(t("f.unexpected"))
+        raise FetchError(t("f.unreachable"))
 
     def latest_version(self) -> str | None:
         try:
@@ -242,23 +240,23 @@ class PoeVault:
         if "uid" in q:
             uids = q["uid"][:1]
         else:
-            self.progress("Lade Guide-Seite ...")
+            self.progress(t("f.guide"))
             page = http_text(url)
             uids = list(dict.fromkeys(re.findall(r"build-planner\?uid=([A-Za-z0-9_-]+)", page)))
             m = re.search(r"<title>(.*?)</title>", page, re.S)
             title = html.unescape(m.group(1)).split("|")[0].strip() if m else None
             notes = _guide_sections(page)
             if not uids:
-                raise FetchError("Im Guide wurde kein Build-Planer gefunden.")
+                raise FetchError(t("f.no_planner"))
         variants, cls, asc, ver = [], None, None, None
         for uid in uids:
-            self.progress(f"Lade Build {uid} ...")
+            self.progress(t("f.build", uid=uid))
             res = self._action("loadBuildPlannerBuild", [uid])
             if not res or not res.get("success"):
-                raise FetchError(f"poe-vault liefert den Build {uid} nicht ({(res or {}).get('error')}).")
+                raise FetchError(t("f.build_failed", uid=uid, err=(res or {}).get("error")))
             b = res["build"]
             cls, asc, ver = cls or b.get("cls"), asc or b.get("asc"), ver or b.get("ver")
-            self.progress("Lade Spieldaten (Gems, Passivbaum) ...")
+            self.progress(t("f.gamedata"))
             gd = gamedata.get(b.get("ver"))
             for v in b.get("vs", []):
                 variants.append(self._variant(v, gd))
@@ -291,16 +289,16 @@ class PoeVault:
                     "label": label,
                     "supports": [gd.gem_name(x if isinstance(x, str) else x.get("id")) for x in sups if x],
                 })
-            gem_sets.append({"name": s.get("name") or "Gems", "links": links})
+            gem_sets.append({"name": s.get("name") or M("name.gems"), "links": links})
 
         trees = []
-        for t in (v.get("t") or {}).get("ts", []):
-            ids = [a[0] if isinstance(a, list) else a for a in t.get("an", [])]
+        for tr_ in (v.get("t") or {}).get("ts", []):
+            ids = [a[0] if isinstance(a, list) else a for a in tr_.get("an", [])]
             trees.append({
-                "name": t.get("n") or "Baum",
+                "name": tr_.get("n") or M("name.tree"),
                 "order": [i for i in ids if gd.is_main_tree(i)],
                 "asc": [i for i in ids if not gd.is_main_tree(i)],
-                "attr": {str(k): val for k, val in (t.get("at") or {}).items()},
+                "attr": {str(k): val for k, val in (tr_.get("at") or {}).items()},
                 "priority": [],
                 "note": "",
             })
@@ -321,7 +319,7 @@ class PoeVault:
             base_key = key.split("_set")[0]
             label = labels.get(base_key, slug_to_title(base_key))
             if "_set" in key:
-                label += " (Set " + key.rsplit("set", 1)[1] + ")"
+                label = M("slot.set", f"{label}|{key.rsplit('set', 1)[1]}")
             mods = []
             m = it.get("m") or {}
             for kind, tag in (("enchant", "Enchant"), ("implicit", "Implizit"), ("fractured", "Fractured"),
@@ -338,7 +336,7 @@ class PoeVault:
                 "runes": [slug_to_title(r) for r in it.get("rs") or [] if r],
                 "note": "",
             })
-        return {"name": v.get("n") or "Build", "gem_sets": gem_sets, "trees": trees, "gear": gear, "notes": []}
+        return {"name": v.get("n") or M("name.build"), "gem_sets": gem_sets, "trees": trees, "gear": gear, "notes": []}
 
 
 # ================================================================ mobalytics
@@ -358,25 +356,21 @@ def fetch_with_webview(url: str, kind: str) -> str:
         with open(out, encoding="utf-8") as f:
             res = json.load(f)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-        raise FetchError(f"Seite konnte nicht geladen werden: {e}")
+        raise FetchError(t("f.page_failed", err=e))
     finally:
         try:
             os.remove(out)
         except OSError:
             pass
     if not res.get("ok"):
-        raise FetchError(res.get("error") or "Seite konnte nicht geladen werden.")
+        raise FetchError(res.get("error") or t("f.page_failed_short"))
     return res["data"]
 
 
 MB_SLOTS = [
-    ("mainHand", "Waffe"), ("offHand", "Offhand"), ("helmet", "Helm"), ("body", "Rüstung"),
-    ("gloves", "Handschuhe"), ("boots", "Stiefel"), ("amulet", "Amulett"),
-    ("leftRing", "Ring 1"), ("rightRing", "Ring 2"), ("extraRing", "Ring 3"), ("belt", "Gürtel"),
-    ("flask1", "Flask 1"), ("flask2", "Flask 2"),
-    ("charm1", "Charm 1"), ("charm2", "Charm 2"), ("charm3", "Charm 3"),
-    ("charm4", "Charm 4"), ("charm5", "Charm 5"), ("charm6", "Charm 6"),
-]
+    (k, M(f"slot.{k}")) for k in ("mainHand", "offHand", "helmet", "body", "gloves", "boots", "amulet",
+                                  "leftRing", "rightRing", "extraRing", "belt", "flask1", "flask2")
+] + [(f"charm{i}", f"Charm {i}") for i in range(1, 7)]
 
 
 def _node_id(slug: str) -> int | None:
@@ -389,7 +383,7 @@ class Mobalytics:
         self.progress = progress
 
     def fetch(self, url: str) -> dict:
-        self.progress("Öffne mobalytics im eingebetteten Edge-Fenster ...")
+        self.progress(t("f.webview"))
         raw = fetch_with_webview(url, "mobalytics")
         doc = None
         for q in json.loads(raw):
@@ -400,8 +394,8 @@ class Mobalytics:
             if d:
                 doc = d
         if not doc:
-            raise FetchError("Auf der Seite wurde kein Build gefunden.")
-        self.progress("Lade Spieldaten (Gems, Passivbaum) ...")
+            raise FetchError(t("f.no_build"))
+        self.progress(t("f.gamedata"))
         ver = PoeVault(self.progress).latest_version()
         gd = gamedata.get(ver)
 
@@ -421,7 +415,7 @@ class Mobalytics:
             if c.get("__typename", "").startswith("NgfDocumentCmWidgetRichText"):
                 text = lexical_text((c.get("data") or {}).get("simplifiedContent"))
                 if text:
-                    notes.append({"title": (c.get("data") or {}).get("title") or "Notiz", "text": text})
+                    notes.append({"title": (c.get("data") or {}).get("title") or M("note.note"), "text": text})
         quests = ((d.get("questRewards") or {}).get("quests")) or []
         if quests:
             lines = []
@@ -429,9 +423,9 @@ class Mobalytics:
                 qq, rw = q.get("quest") or {}, q.get("reward") or {}
                 lines.append(f"• {qq.get('act', '')} – {qq.get('area', '')}: {qq.get('name', '')}\n"
                              f"    → {rw.get('bakedDescription') or rw.get('name', '')}")
-            notes.append({"title": "Quest-Belohnungen", "text": "\n".join(lines)})
+            notes.append({"title": M("note.quest_rewards"), "text": "\n".join(lines)})
         if d.get("pobCode"):
-            notes.append({"title": "Path of Building Code", "text": d["pobCode"]})
+            notes.append({"title": M("note.pob"), "text": d["pobCode"]})
 
         variants = []
         for v in (d.get("buildVariants") or {}).get("values") or []:
@@ -452,14 +446,14 @@ class Mobalytics:
         widget_notes = {"gems": [], "tree": [], "gear": [], "other": []}
         for wid in meta.get("childrenIds") or []:
             w = content.get(wid) or {}
-            t, wd = w.get("__typename", ""), w.get("data") or {}
+            wtype, wd = w.get("__typename", ""), w.get("data") or {}
             for key, val in wd.items():
                 if key.startswith("description") and isinstance(val, dict):
                     text = lexical_text(val)
                     if not text:
                         continue
-                    bucket = ("gems" if "SkillGems" in t else "tree" if "PassiveTree" in t
-                              else "gear" if "Equipment" in t else "other")
+                    bucket = ("gems" if "SkillGems" in wtype else "tree" if "PassiveTree" in wtype
+                              else "gear" if "Equipment" in wtype else "other")
                     widget_notes[bucket].append(text)
 
         sg = v.get("skillGems") or {}
@@ -472,12 +466,12 @@ class Mobalytics:
                 "label": None,
                 "supports": [gd.gem_name_by_slug(s.get("gemSlug", "")) for s in g.get("subSkills") or []],
             })
-        gem_sets = [{"name": "Skills", "links": links}]
+        gem_sets = [{"name": M("name.skills"), "links": links}]
         prio = sg.get("priorityGems") or []
         if prio:
-            gem_sets.append({"name": "Gem-Priorität (Reihenfolge)", "links": [
+            gem_sets.append({"name": M("name.gem_priority"), "links": [
                 {"skill": p.get("name") or gd.gem_name_by_slug(p.get("gemSlug", "")), "level": None,
-                 "label": f"für {gd.gem_name_by_slug(p['parentActiveSkillGemSlug'])}"
+                 "label": M("note.for", gd.gem_name_by_slug(p["parentActiveSkillGemSlug"]))
                  if p.get("parentActiveSkillGemSlug") else None, "supports": []}
                 for p in prio]})
 
@@ -497,11 +491,12 @@ class Mobalytics:
             if nid is not None:
                 attr[str(nid)] = {"str": "strength", "dex": "dexterity", "int": "intelligence"}.get(a.get("attribute"), a.get("attribute"))
                 sel.append(nid)
-        jewels = [f"{slug_to_title(j.get('jewelSlug', ''))} → Sockel {_node_id(j.get('nodeSlug'))}"
+        jewels = [[slug_to_title(j.get("jewelSlug", "")), _node_id(j.get("nodeSlug"))]
                   for j in pt.get("jewels") or []]
-        note = "\n\n".join(widget_notes["tree"] + (["Juwelen:\n" + "\n".join(jewels)] if jewels else []))
+        note = "\n\n".join(widget_notes["tree"])
         trees = [{
-            "name": "Passivbaum",
+            "name": M("name.passive_tree"),
+            "jewels": jewels,
             "order": route_order(gd, sel, prio_nodes),
             "asc": asc_order,
             "attr": attr,
@@ -517,7 +512,7 @@ class Mobalytics:
                 continue
             entries = [(label, slot)]
             if "set1" in slot or "set2" in slot:
-                entries = [(f"{label} (Set {i})", slot.get(f"set{i}")) for i in (1, 2, 3)]
+                entries = [(M("slot.set", f"{label}|{i}"), slot.get(f"set{i}")) for i in (1, 2, 3)]
             for lab, s in entries:
                 if not s or not s.get("commonItem"):
                     continue
@@ -530,7 +525,7 @@ class Mobalytics:
                     mods.append(desc + (f"  [{', '.join(tags)}]" if tags else "") + ("  ★" if must else ""))
                 note = ""
                 if s.get("anointment"):
-                    note = "Anoint: " + slug_to_title(s["anointment"].get("slug", "").replace("anointment-", "").split("_")[-1])
+                    note = M("note.anoint", slug_to_title(s["anointment"].get("slug", "").replace("anointment-", "").split("_")[-1]))
                 gear.append({
                     "slot": lab,
                     "name": it.get("name") or slug_to_title(it.get("slug", "")),
@@ -542,9 +537,9 @@ class Mobalytics:
                 })
         vnotes = []
         if (meta.get("description") or {}).get("value"):
-            vnotes.append({"title": "Variante", "text": lexical_text(meta["description"])})
-        for bucket, title in (("gems", "Gems"), ("gear", "Ausrüstung"), ("other", "Weitere Hinweise")):
+            vnotes.append({"title": M("note.variant"), "text": lexical_text(meta["description"])})
+        for bucket in ("gems", "gear", "other"):
             if widget_notes[bucket]:
-                vnotes.append({"title": f"Hinweise: {title}", "text": "\n\n".join(widget_notes[bucket])})
-        return {"name": meta.get("title") or "Variante", "gem_sets": gem_sets, "trees": trees,
+                vnotes.append({"title": M(f"note.author_{bucket}"), "text": "\n\n".join(widget_notes[bucket])})
+        return {"name": meta.get("title") or M("name.variant"), "gem_sets": gem_sets, "trees": trees,
                 "gear": gear, "notes": vnotes}
