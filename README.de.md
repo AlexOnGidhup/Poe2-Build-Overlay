@@ -13,6 +13,8 @@ Unterstützte Seiten:
 | poe-vault.com Guides | `https://www.poe-vault.com/poe2/witch/infernalist/spectre-build-guide` |
 | poe-vault.com Build-Planer | `https://www.poe-vault.com/poe2/tools/build-planner?uid=...` |
 | mobalytics.gg PoE 2 Builds | `https://mobalytics.gg/poe-2/builds/instant-snipe-machine-gun-ds-lily` |
+| maxroll.gg Build-Guides | `https://maxroll.gg/poe2/build-guides/earthshatter-titan-build-guide` |
+| maxroll.gg Planer | `https://maxroll.gg/poe2/planner/fd9tzg07` |
 
 ## Benutzung
 
@@ -44,7 +46,15 @@ Gems und Supports, Itemnamen, Basistypen, Mods und Runen. Danach im Spiel mit
 kopiert ein Klick auf den nächsten Schritt dessen Knoten.
 
 Builds mit mehreren Varianten (z. B. *Budget* / *High Budget*) oder mehreren
-Bäumen bekommen eine Auswahl oben. **⟳** lädt den Build neu, wenn der Guide
+Bäumen bekommen eine Auswahl oben.
+
+**Respec-Stufen:** Speichert ein Planer Zwischenstände, ist jede Stufe ein
+eigener Eintrag im Baum-Auswahlfeld – bei maxroll z. B. *Tree 1 – Stufe 1/3 …
+Endstand (3/3)*. In den Notizen einer Stufe steht, welche Knoten vor der
+nächsten zurückgenommen werden. Einzelne Bäume bei poe-vault und zusätzliche
+Autor-Bäume bei mobalytics erscheinen dort ebenfalls. Weapon-Set-Passives
+gelten gleichzeitig mit dem Hauptbaum (je nach Waffe) und bleiben deshalb in
+der Hauptliste, markiert mit *[Waffenset 1]* / *[2]*. **⟳** lädt den Build neu, wenn der Guide
 aktualisiert wurde (Fortschritt bleibt erhalten).
 
 ### Hotkeys (funktionieren auch, wenn das Spiel den Fokus hat)
@@ -84,6 +94,12 @@ lädt einen Build ohne Fenster (Ergebnis in `PoE2BuildOverlay-data/import.log`).
   normaler Seitenbesuch – und der Build aus dem geladenen Seitenzustand
   gelesen. Dauert das länger als 15 Sekunden (z. B. wegen einer Browser-Prüfung),
   wird das Fenster sichtbar, damit man selbst weiterklicken kann.
+- **maxroll**: Guides verweisen auf ihren Planer; das Tool lädt das
+  öffentliche Planer-Profil. Der Planer speichert Items nur als interne IDs,
+  deshalb setzt das Tool Itemnamen und Mod-Texte aus den Stat-Beschreibungen
+  des Spiels (maxrolls öffentliche Spieldaten-Datei) und Basistyp-Namen aus
+  den poe-vault-Daten zusammen. Werte, die das Spiel selbst nicht anzeigt,
+  fallen weg.
 - mobalytics speichert die gewählten Knoten ohne Reihenfolge. Das Tool baut
   daraus eine sinnvolle Reihenfolge: vom Startbereich aus über die gewählten
   Knoten zu den Prioritäts-Notables des Autors, danach die nächstgelegenen.
@@ -110,4 +126,4 @@ Ergebnis: `dist\PoE2BuildOverlay.exe`. Zum Entwickeln ohne EXE:
 
 Dateien: `overlay.py` (Fenster, Hotkeys), `i18n.py` (Texte EN/DE), `sources.py` (Import poe-vault /
 mobalytics), `gamedata.py` (Gem- und Baumdaten), `webfetch.py` (eingebettetes
-Edge), `common.py` (Pfade, Konfiguration).
+Edge), `maxroll.py` (maxroll-Import), `common.py` (Pfade, Konfiguration).

@@ -14,6 +14,8 @@ Supported sites:
 | poe-vault.com guides | `https://www.poe-vault.com/poe2/witch/infernalist/spectre-build-guide` |
 | poe-vault.com build planner | `https://www.poe-vault.com/poe2/tools/build-planner?uid=...` |
 | mobalytics.gg PoE 2 builds | `https://mobalytics.gg/poe-2/builds/instant-snipe-machine-gun-ds-lily` |
+| maxroll.gg build guides | `https://maxroll.gg/poe2/build-guides/earthshatter-titan-build-guide` |
+| maxroll.gg planner | `https://maxroll.gg/poe2/planner/fd9tzg07` |
 
 ## Usage
 
@@ -48,7 +50,14 @@ into the in-game passive tree search or the stash search. In compact mode,
 clicking the next step copies its node.
 
 Builds with several variants (e.g. *Budget* / *High Budget*) or several trees
-get a selector at the top. **⟳** reloads the build when the guide was updated
+get a selector at the top.
+
+**Respec stages:** where a planner stores intermediate trees, each stage is its
+own entry in the tree selector – e.g. maxroll's *Tree 1 – stage 1/3 … final
+(3/3)*. The notes of a stage list the nodes to refund before the next one.
+poe-vault's separate trees and mobalytics' extra author trees show up there as
+well. Weapon-set passives are active together with the main tree (depending on
+your weapon), so they stay in the main list, marked *[weapon set 1]* / *[2]*. **⟳** reloads the build when the guide was updated
 (your progress is kept).
 
 ### Hotkeys (also work while the game has focus)
@@ -88,6 +97,11 @@ loads a build without opening the window (result in
   build is read from the loaded page state. If that takes longer than 15
   seconds (e.g. a browser check), the window becomes visible so you can click
   through yourself.
+- **maxroll**: guides reference their planner; the tool loads the public
+  planner profile. The planner stores items as internal ids, so item names
+  and mod texts are built from the game's own stat descriptions (maxroll's
+  public game data file) and base item names from the poe-vault data. Stats
+  the game itself doesn't display are left out.
 - mobalytics stores the chosen nodes without an order. The tool derives a
   sensible order: from the start area along the chosen nodes to the author's
   priority notables, then the nearest remaining ones.
@@ -113,4 +127,5 @@ Result: `dist\PoE2BuildOverlay.exe`. To develop without building:
 
 Files: `overlay.py` (window, hotkeys), `i18n.py` (texts EN/DE), `sources.py`
 (poe-vault / mobalytics import), `gamedata.py` (gem and tree data),
-`webfetch.py` (embedded Edge), `common.py` (paths, config).
+`maxroll.py` (maxroll import), `webfetch.py` (embedded Edge), `common.py`
+(paths, config).

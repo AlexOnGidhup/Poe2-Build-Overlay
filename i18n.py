@@ -41,7 +41,7 @@ STRINGS = {
         "empty.no_build": "No build loaded yet.\n",
         "help.title": "How it works\n",
         "help.1": "1. Click ＋ and paste the link to a build.\n",
-        "help.1b": "   Supported: poe-vault.com guides/planner and mobalytics.gg PoE 2 builds.\n",
+        "help.1b": "   Supported: poe-vault.com, mobalytics.gg and maxroll.gg (guides and planners).\n",
         "help.2": "2. Run PoE2 in 'Windowed Fullscreen' mode,\n   otherwise nothing can be shown on top of it.\n",
         "help.3": "3. Check off the steps one by one in the 'Tree' tab.\n",
         "help.4": "4. Click a name (node, gem, item, mod) to copy it – then paste it\n   into the in-game passive tree or stash search with Ctrl+V.\n\n",
@@ -70,7 +70,7 @@ STRINGS = {
         "compact.asc": "Ascendancy: ",
         # import dialog
         "imp.title": "Import build",
-        "imp.label": "Link to a build (poe-vault.com or mobalytics.gg):",
+        "imp.label": "Link to a build (poe-vault.com, mobalytics.gg or maxroll.gg):",
         "imp.load": "Load",
         "imp.cancel": "Cancel",
         "imp.starting": "Starting ...",
@@ -78,7 +78,7 @@ STRINGS = {
         "cli.ok": "OK {id} {title} ({n} variants)",
         "cli.error": "ERROR {err}",
         # fetching
-        "f.unsupported": "Supported are poe-vault.com and mobalytics.gg links.",
+        "f.unsupported": "Supported are poe-vault.com, mobalytics.gg and maxroll.gg links.",
         "f.find_api": "Looking up the poe-vault planner interface ...",
         "f.api_changed": "poe-vault changed its site: planner interface not found.",
         "f.unexpected": "Unexpected answer from poe-vault.",
@@ -115,7 +115,14 @@ STRINGS = {
         "slot.flask_mana": "Mana flask",
         "slot.flask1": "Flask 1",
         "slot.flask2": "Flask 2",
-        "slot.set": "{slot} (set {n})",
+        "slot.set": "{a0} (set {a1})",
+        "slot.jewel": "Jewel",
+        "step.wset": " [weapon set {n}]",
+        "name.stage": "{a0} – stage {a1}/{a2}",
+        "name.stage_final": "{a0} – final ({a1}/{a1})",
+        "note.refunds": "Refund before the next stage: ",
+        "note.refunded": "Refunded along the way: ",
+        "note.author_asc": "Author notes: ascendancy",
         "name.gems": "Gems",
         "name.skills": "Skills",
         "name.gem_priority": "Gem priority (order)",
@@ -164,7 +171,7 @@ STRINGS = {
         "empty.no_build": "Noch kein Build geladen.\n",
         "help.title": "So geht's\n",
         "help.1": "1. Auf ＋ klicken und den Link zu einem Build einfügen.\n",
-        "help.1b": "   Unterstützt: poe-vault.com Guides/Planer und mobalytics.gg PoE 2 Builds.\n",
+        "help.1b": "   Unterstützt: poe-vault.com, mobalytics.gg und maxroll.gg (Guides und Planer).\n",
         "help.2": "2. PoE2 im Modus 'Fenster-Vollbild' (Windowed Fullscreen) spielen,\n"
                   "   sonst kann kein Overlay darüber liegen.\n",
         "help.3": "3. Im Reiter 'Baum' Schritt für Schritt abhaken.\n",
@@ -191,14 +198,14 @@ STRINGS = {
         "compact.tree_done": "Passivbaum fertig ✓",
         "compact.asc": "Ascendancy: ",
         "imp.title": "Build importieren",
-        "imp.label": "Link zu einem Build (poe-vault.com oder mobalytics.gg):",
+        "imp.label": "Link zu einem Build (poe-vault.com, mobalytics.gg oder maxroll.gg):",
         "imp.load": "Laden",
         "imp.cancel": "Abbrechen",
         "imp.starting": "Starte ...",
         "imp.error": "Fehler: ",
         "cli.ok": "OK {id} {title} ({n} Varianten)",
         "cli.error": "FEHLER {err}",
-        "f.unsupported": "Unterstützt werden poe-vault.com und mobalytics.gg Links.",
+        "f.unsupported": "Unterstützt werden poe-vault.com-, mobalytics.gg- und maxroll.gg-Links.",
         "f.find_api": "Suche Planer-Schnittstelle von poe-vault ...",
         "f.api_changed": "poe-vault hat seine Seite geändert: Planer-Schnittstelle nicht gefunden.",
         "f.unexpected": "Unerwartete Antwort von poe-vault.",
@@ -234,7 +241,14 @@ STRINGS = {
         "slot.flask_mana": "Manaflask",
         "slot.flask1": "Flask 1",
         "slot.flask2": "Flask 2",
-        "slot.set": "{slot} (Set {n})",
+        "slot.set": "{a0} (Set {a1})",
+        "slot.jewel": "Juwel",
+        "step.wset": " [Waffenset {n}]",
+        "name.stage": "{a0} – Stufe {a1}/{a2}",
+        "name.stage_final": "{a0} – Endstand ({a1}/{a1})",
+        "note.refunds": "Vor der nächsten Stufe zurücknehmen: ",
+        "note.refunded": "Unterwegs zurückgenommen: ",
+        "note.author_asc": "Hinweise: Ascendancy",
         "name.gems": "Gems",
         "name.skills": "Skills",
         "name.gem_priority": "Gem-Priorität (Reihenfolge)",
@@ -289,9 +303,11 @@ def tr(text):
     if not isinstance(text, str) or not text.startswith("@"):
         return text
     key, _, arg = text[1:].partition("|")
-    if key == "slot.set":
-        slot, _, n = arg.partition("|")
-        return t("slot.set", slot=tr(slot), n=n)
     if key not in STRINGS["en"]:
         return text
-    return t(key, arg=arg) if arg else t(key)
+    if not arg:
+        return t(key)
+    # "@name.stage|@name.tree 1|2|3": arguments a0, a1, ...; nested markers too
+    parts = arg.split("|")
+    kw = {f"a{i}": tr(p) if p.startswith("@") and "|" not in p else p for i, p in enumerate(parts)}
+    return t(key, arg=arg, **kw)

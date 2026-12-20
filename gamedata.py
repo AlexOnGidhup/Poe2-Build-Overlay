@@ -43,7 +43,7 @@ class GameData:
         return json.loads(http(url, timeout=60))
 
     def _load(self):
-        cache = data_dir() / "cache" / f"gamedata2-{self.version}.json"
+        cache = data_dir() / "cache" / f"gamedata3-{self.version}.json"
         slim = load_json(cache, None)
         if not slim:
             slim = self._build_slim()
@@ -51,6 +51,8 @@ class GameData:
         self.gems_by_key = slim["gems_by_key"]
         self.gems_by_slug = slim["gems_by_slug"]
         self.nodes = {int(k): v for k, v in slim["nodes"].items()}
+        self.bases: dict[str, str] = slim.get("bases", {})
+        self.asc_names: dict[str, str] = slim.get("asc_names", {})
 
     def _build_slim(self) -> dict:
         gems_by_key, gems_by_slug = {}, {}
@@ -59,7 +61,16 @@ class GameData:
                 gems_by_key[_gem_key(g.get("id"))] = g.get("name")
                 if g.get("slug"):
                     gems_by_slug[_slug_key(g["slug"])] = g.get("name")
+        bases = {}
+        try:
+            for b in self._download("base_items"):
+                if b.get("id") and b.get("name"):
+                    bases[b["id"]] = b["name"]
+        except Exception:
+            pass  # only needed for maxroll item names
         tree = self._download("passive_tree")
+        asc_names = {a.get("ascendancy_id"): a.get("name") for c in tree.get("classes", [])
+                     for a in c.get("ascendancies", []) if a.get("ascendancy_id")}
         nodes = {}
 
         def add(n, asc_name=None):
@@ -85,7 +96,7 @@ class GameData:
                 for n in asc.get("nodes", {}).values():
                     add(n, asc.get("name"))
         return {"version": self.version, "gems_by_key": gems_by_key,
-                "gems_by_slug": gems_by_slug, "nodes": nodes}
+                "gems_by_slug": gems_by_slug, "nodes": nodes, "bases": bases, "asc_names": asc_names}
 
     # --------------------------------------------------------------- lookups
     def gem_name(self, gem_id: str) -> str:

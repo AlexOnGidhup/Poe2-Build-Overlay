@@ -46,6 +46,10 @@ def fetch_build(url: str, progress=lambda msg: None) -> dict:
         build = PoeVault(progress).fetch(url)
     elif "mobalytics.gg" in host:
         build = Mobalytics(progress).fetch(url)
+    elif "maxroll.gg" in host:
+        import maxroll
+        url = url.split("?")[0].split("#")[0]  # drop tracking parameters (_gl=...)
+        build = maxroll.fetch(url, progress)
     else:
         raise FetchError(t("f.unsupported"))
     build["url"] = url
@@ -119,9 +123,10 @@ def route_order(gd: gamedata.GameData, allocated: list[int], priority: list[int]
 SKIP_SECTIONS = {"build planner", "changelog", "table of contents"}
 
 
-def _guide_sections(page_html: str) -> list[dict]:
-    """Split the guide into sections by its h2 headings."""
-    parts = re.split(r'<h2 class="wp-block-heading"[^>]*>', page_html)[1:]
+def guide_sections(page_html: str, heading=r'<h2 class="wp-block-heading"[^>]*>',
+                   skip=SKIP_SECTIONS) -> list[dict]:
+    """Split a guide into sections by its h2 headings."""
+    parts = re.split(heading, page_html)[1:]
     out = []
     for part in parts:
         title_html, _, body = part.partition("</h2>")
@@ -134,7 +139,7 @@ def _guide_sections(page_html: str) -> list[dict]:
         text = html.unescape(re.sub(r"<[^>]+>", "", body))
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
-        if title.lower() in SKIP_SECTIONS or not text:
+        if title.lower() in skip or not text:
             continue
         out.append({"title": title, "text": text})
     return out
@@ -245,7 +250,7 @@ class PoeVault:
             uids = list(dict.fromkeys(re.findall(r"build-planner\?uid=([A-Za-z0-9_-]+)", page)))
             m = re.search(r"<title>(.*?)</title>", page, re.S)
             title = html.unescape(m.group(1)).split("|")[0].strip() if m else None
-            notes = _guide_sections(page)
+            notes = guide_sections(page)
             if not uids:
                 raise FetchError(t("f.no_planner"))
         variants, cls, asc, ver = [], None, None, None
@@ -294,11 +299,13 @@ class PoeVault:
         trees = []
         for tr_ in (v.get("t") or {}).get("ts", []):
             ids = [a[0] if isinstance(a, list) else a for a in tr_.get("an", [])]
+            wset = {str(a[0]): a[1] for a in tr_.get("an", []) if isinstance(a, list) and len(a) > 1 and a[1]}
             trees.append({
                 "name": tr_.get("n") or M("name.tree"),
                 "order": [i for i in ids if gd.is_main_tree(i)],
                 "asc": [i for i in ids if not gd.is_main_tree(i)],
                 "attr": {str(k): val for k, val in (tr_.get("at") or {}).items()},
+                "wset": wset,
                 "priority": [],
                 "note": "",
             })
@@ -371,6 +378,22 @@ MB_SLOTS = [
     (k, M(f"slot.{k}")) for k in ("mainHand", "offHand", "helmet", "body", "gloves", "boots", "amulet",
                                   "leftRing", "rightRing", "extraRing", "belt", "flask1", "flask2")
 ] + [(f"charm{i}", f"Charm {i}") for i in range(1, 7)]
+
+
+def _collect_tree(obj, slugs: list, prio: list):
+    """Gather node slugs from a mobalytics tree object of unknown nesting."""
+    if isinstance(obj, dict):
+        for k, val in obj.items():
+            if k == "selectedSlugs" and isinstance(val, list):
+                slugs.extend(x for x in val if isinstance(x, str))
+            elif k == "priorityList" and isinstance(val, list):
+                prio.extend(p.get("slug") for p in val if isinstance(p, dict) and p.get("slug"))
+                slugs.extend(p.get("slug") for p in val if isinstance(p, dict) and p.get("slug"))
+            else:
+                _collect_tree(val, slugs, prio)
+    elif isinstance(obj, list):
+        for x in obj:
+            _collect_tree(x, slugs, prio)
 
 
 def _node_id(slug: str) -> int | None:
@@ -479,8 +502,12 @@ class Mobalytics:
         main = pt.get("mainTree") or {}
         sel = [n for n in (_node_id(s) for s in main.get("selectedSlugs") or []) if n is not None]
         prio_nodes = [n for n in (_node_id(p.get("slug")) for p in main.get("priorityList") or []) if n is not None]
-        for key in ("set1Tree", "set2Tree", "set3Tree"):
-            sel += [n for n in (_node_id(s) for s in ((pt.get(key) or {}).get("selectedSlugs") or [])) if n]
+        wset = {}  # weapon-set passives: active together with the main tree
+        for n_set, key in enumerate(("set1Tree", "set2Tree", "set3Tree"), 1):
+            for n in (_node_id(s) for s in ((pt.get(key) or {}).get("selectedSlugs") or [])):
+                if n:
+                    sel.append(n)
+                    wset[str(n)] = n_set
         at = pt.get("ascendancyTree") or {}
         asc_sel = [n for n in (_node_id(s) for s in at.get("selectedSlugs") or []) if n is not None]
         asc_prio = [n for n in (_node_id(p.get("slug")) for p in at.get("priorityList") or []) if n is not None]
@@ -501,8 +528,29 @@ class Mobalytics:
             "asc": asc_order,
             "attr": attr,
             "priority": prio_nodes,
+            "wset": wset,
             "note": note,
         }]
+        # Extra trees the author added (e.g. leveling / respec stages):
+        # each becomes its own entry in the tree selector.
+        for k, ct in enumerate((v.get("customTrees") or {}).get("values") or [], 1):
+            slugs, prio = [], []
+            _collect_tree(ct, slugs, prio)
+            nodes = [n for n in (_node_id(x) for x in slugs) if n is not None]
+            pnodes = [n for n in (_node_id(x) for x in prio) if n is not None]
+            if not nodes:
+                continue
+            name = (ct.get("title") or ct.get("name") or "").replace("|", "/")
+            trees.append({
+                "name": name or M("name.stage", f"@name.tree|{k}|{len(trees) + 1}"),
+                "jewels": [],
+                "order": route_order(gd, nodes, pnodes),
+                "asc": route_order(gd, nodes, pnodes, asc=True),
+                "attr": attr,
+                "priority": pnodes,
+                "wset": {},
+                "note": lexical_text(ct.get("description")) if isinstance(ct.get("description"), dict) else "",
+            })
 
         eq = v.get("equipment") or {}
         gear = []

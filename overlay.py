@@ -138,6 +138,7 @@ class Overlay:
         self.compact = False
         self.visible = True
         self._map_info = None
+        self._wset = {}
         self._map_size = None
         self.k, self.ox, self.oy = 1.0, 0.0, 0.0
 
@@ -232,7 +233,7 @@ class Overlay:
         self.variant_cb = ttk.Combobox(sel2, state="readonly")
         self.variant_cb.pack(side="left", fill="x", expand=True)
         self.variant_cb.bind("<<ComboboxSelected>>", lambda e: self._on_variant_selected())
-        self.tree_cb = ttk.Combobox(sel2, state="readonly", width=16)
+        self.tree_cb = ttk.Combobox(sel2, state="readonly", width=26)
         self.tree_cb.bind("<<ComboboxSelected>>", lambda e: self._on_tree_selected())
 
         self.nb = ttk.Notebook(self.full)
@@ -643,7 +644,11 @@ class Overlay:
         self._fill_text(self.gems_txt, parts or [(t("none.gems"), "dim")])
         # gear
         parts = []
+        group = None
         for g in v.get("gear", []):
+            if g.get("group") and g["group"] != group:
+                group = g["group"]
+                parts.append((tr(group) + "\n", "h1"))
             parts.append((f"{tr(g['slot'])}: ", "h2"))
             parts.append((g["name"], g.get("rarity") if g.get("rarity") in RARITY else "h2", g["name"]))
             if g.get("base") and g["base"] != g["name"]:
@@ -685,6 +690,9 @@ class Overlay:
             name = gd.node(s["target"])["n"]
             kind = gd.node(s["target"])["t"]
             tag = {"keystone": " ◆", "jewel_socket": t("step.jewel")}.get(kind, "")
+            ws = self._wset.get(str(s["target"]))
+            if ws:
+                tag += t("step.wset", n=ws)
             text = f"{idx}. {name}{tag}"
         else:
             text = t("step.rest", idx=idx)
@@ -704,6 +712,7 @@ class Overlay:
             self._update_compact()
             return
         tree = v["trees"][self.tree_idx]
+        self._wset = tree.get("wset") or {}
         self.steps_main = make_steps(self.gd, tree["order"], tree.get("attr", {}))
         self.steps_asc = make_steps(self.gd, tree.get("asc", []), {}, asc=True)
         done = self._done()
